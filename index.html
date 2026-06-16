@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>OPAL AI</title>
+
+<style>
+
+body{
+    margin:0;
+    background:#050505;
+    color:white;
+    font-family:Arial;
+    overflow:hidden;
+}
+
+.topbar{
+    background:#111;
+    color:red;
+    padding:20px;
+    text-align:center;
+    font-size:28px;
+    border-bottom:2px solid red;
+}
+
+.container{
+    display:flex;
+    height:calc(100vh - 80px);
+}
+
+.sidebar{
+    width:300px;
+    background:#111;
+    border-right:2px solid red;
+    padding:20px;
+    overflow-y:auto;
+}
+
+.tab{
+    background:#1a1a1a;
+    padding:15px;
+    margin-bottom:10px;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+.active{
+    border:2px solid red;
+    box-shadow:0 0 15px red;
+}
+
+.main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+}
+
+.chat{
+    flex:1;
+    overflow-y:auto;
+    padding:20px;
+}
+
+.message{
+    background:#151515;
+    padding:15px;
+    border-radius:10px;
+    margin-bottom:15px;
+    white-space:pre-wrap;
+}
+
+.user{
+    border-left:5px solid #3b82f6;
+}
+
+.bot{
+    border-left:5px solid red;
+}
+
+.input-area{
+    display:flex;
+    gap:10px;
+    padding:20px;
+    background:#111;
+    border-top:2px solid red;
+}
+
+input{
+    flex:1;
+    padding:15px;
+    border:none;
+    border-radius:10px;
+    background:#1a1a1a;
+    color:white;
+}
+
+button{
+    background:red;
+    color:white;
+    border:none;
+    border-radius:10px;
+    padding:13px 23px;
+    cursor:pointer;
+}
+
+.agent-card{
+    background:#1a1a1a;
+    padding:15px;
+    border-radius:10px;
+    margin-bottom:15px;
+    border:1px solid #333;
+}
+
+
+.status-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-top:10px;
+}
+
+.dot{
+    width:12px;
+    height:12px;
+    border-radius:50%;
+}
+
+.online{
+    background:#00ff00;
+    box-shadow:0 0 10px #00ff00;
+}
+
+.idle{
+    background:yellow;
+    box-shadow:0 0 10px yellow;
+}
+
+.working{
+    background:orange;
+    box-shadow:0 0 10px orange;
+    animation:pulse 1s infinite;
+}
+
+.done{
+    background:#00bfff;
+    box-shadow:0 0 10px #00bfff;
+}
+
+@keyframes pulse{
+
+    0%{
+        transform:scale(1);
+    }
+
+    50%{
+        transform:scale(1.3);
+    }
+
+    100%{
+        transform:scale(1);
+    }
+
+}
+
+.xp-bar{
+    width:100%;
+    height:12px;
+    background:#222;
+    border-radius:10px;
+    margin-top:15px;
+    overflow:hidden;
+}
+
+.xp-fill{
+    height:100%;
+    background:red;
+    box-shadow:0 0 10px red;
+}
+
+.agent-stats{
+    margin-top:15px;
+    line-height:1.8;
+}
+
+.task-text{
+    margin-top:15px;
+    color:#aaa;
+    font-size:14px;
+}
+
+.status{
+    color:red;
+    margin-top:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+
+
+    
+
+<div class="topbar">
+ OPAL  AI
+</div>
+
+<div class="container">
+
+<div class="sidebar">
+
+<div class="tab active" onclick="showChat(this)">
+CHAT
+
+</div>
+
+
+<div class="tab" onclick="showAgents(this)">
+AGENTS
+</div>
+<button onclick="chat.innerHTML=''">CLEAR CHAT</button>
+<div id="agentsPanel" style="display:none;">
+
+
+
+
+
+<div id="agentList"></div>
+
+</div>
+
+</div>
+
+<div class="main">
+
+<div class="chat" id="chat"></div>
+
+<div class="input-area">
+
+<input
+type="text"
+id="message"
+placeholder="Message AI..."
+>
+
+<button onclick="sendMessage()">
+SEND
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+
+
+<script>
+
+let currentAgent = "Main Agent";
+
+const chat = document.getElementById("chat");
+
+function setActiveTab(element){
+
+    document.querySelectorAll(".tab").forEach(t=>{
+        t.classList.remove("active");
+    });
+
+    element.classList.add("active");
+}
+
+function showChat(element){
+
+    setActiveTab(element);
+
+    document.getElementById("agentsPanel").style.display="none";
+}
+
+function showAgents(element){
+
+    setActiveTab(element);
+
+    document.getElementById("agentsPanel").style.display="block";
+
+    loadAgents();
+}
+
+async function loadAgents(){
+
+    const response = await fetch("/agents");
+
+    const data = await response.json();
+
+    const list = document.getElementById("agentList");
+
+    list.innerHTML="";
+
+    data.forEach(agent=>{
+
+        const div=document.createElement("div");
+
+        div.className="agent-card";
+
+        div.innerHTML=`
+        <b>${agent.name}</b>
+        <div class="status">
+        ${agent.status}
+        </div>
+        <div>
+        ${agent.task}
+        </div>
+
+        <button onclick="talkToAgent('${agent.name}')">
+        OPEN CHAT
+        </button>
+
+        <button onclick="giveTask('${agent.name}')">
+        START TASK
+        </button>
+        `;
+
+        list.appendChild(div);
+
+    });
+
+}
+
+function talkToAgent(name){
+
+    currentAgent=name;
+
+    addMessage(
+        "Switched to "+name,
+        "bot"
+    );
+
+}
+
+async function giveTask(name){
+
+    const task=prompt("Task for "+name);
+
+    if(!task) return;
+
+    await fetch("/start_task",{
+
+        method:"POST",
+
+        headers:{
+            "Content-Type":"application/json"
+        },
+
+        body:JSON.stringify({
+            agent:name,
+            task:task
+        })
+
+    });
+
+    loadAgents();
+
+}
+
+async function createAgent(){
+
+    const name=prompt("Agent name:");
+
+    if(!name) return;
+
+    const role=prompt("Agent role:");
+
+    if(!role) return;
+
+    await fetch("/create_agent",{
+
+        method:"POST",
+
+        headers:{
+            "Content-Type":"application/json"
+        },
+
+        body:JSON.stringify({
+            name:name,
+            role:role
+        })
+
+    });
+
+    loadAgents();
+
+}
+
+function addMessage(text,sender){
+
+    const div=document.createElement("div");
+
+    div.className="message "+sender;
+
+    div.textContent=text;
+
+    chat.appendChild(div);
+
+    chat.scrollTop=chat.scrollHeight;
+
+    return div;
+
+}
+
+function switchAgent(agent, element) {
+
+    currentAgent = agent;
+
+    document.querySelectorAll(".agent").forEach(a => {
+        a.classList.remove("active");
+    });
+
+    element.classList.add("active");
+
+    // istället för chat spam → liten status text
+    document.getElementById("message").placeholder =
+        "Talking to " + agent + "...";
+}
+
+async function sendMessage(){
+
+    const input=document.getElementById("message");
+
+    const text=input.value;
+
+    if(!text) return;
+
+    addMessage(
+        "You:\n\n"+text,
+        "user"
+    );
+
+    input.value="";
+
+    const botDiv=addMessage(
+        "AI THINKING...",
+        "bot"
+    );
+
+    const response=await fetch("/chat",{
+
+        method:"POST",
+
+        headers:{
+            "Content-Type":"application/json"
+        },
+
+        body:JSON.stringify({
+            message:text,
+            agent:currentAgent
+        })
+
+    });
+
+    const data=await response.json();
+
+    botDiv.textContent="";
+
+    let i=0;
+
+    const reply=data.reply;
+
+    const interval=setInterval(()=>{
+
+        botDiv.textContent += reply[i];
+
+        i++;
+
+        if(i >= reply.length){
+            clearInterval(interval);
+        }
+
+    },10);
+
+}
+
+document.getElementById("message").addEventListener("keypress",function(e){
+
+    if(e.key==="Enter"){
+        sendMessage();
+    }
+
+});
+
+</script>
+
+
+
+
+
+</body>
+</html>
